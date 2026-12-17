@@ -1,0 +1,23 @@
+{
+  "name": "silent-redact-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "silent-redact": "./dist-cli/index.js", "silent-redact-codex": "./dist-cli/index.js" },
+  "scripts": {
+    "build": "vite build && vite build --config vite.content.config.ts && vite build --config vite.cli.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "license:keys": "node scripts/generate-license-keys.mjs",
+    "license:sign": "node scripts/sign-license.mjs",
+    "test:perf": "vitest run tests/engine.performance.test.ts",
+    "test:cli": "vitest run tests/cli-guard.test.ts"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.7.3",
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
+  }
+}

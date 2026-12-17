@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-cli/
+license-webhook/node_modules/
+coverage/
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.zip

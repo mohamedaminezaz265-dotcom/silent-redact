@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Silent Redact — Settings &amp; Coverage</title>
+    <link rel="stylesheet" href="./src/options/options.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header hero-card">
+        <div>
+          <h1 data-i18n="settingsTitle">Silent Redact Settings</h1>
+          <p class="subtitle">
+            Local-first protection. When paused, L1–L2 masking is off; L3–L4 masking remains active.
+          </p>
+        </div>
+        <div class="header-state" aria-label="Current protection summary">
+          <span class="pill" id="options-status-pill">Protected</span>
+          <span class="state-chip tier-chip" id="options-tier-pill">FREE TIER</span>
+          <span class="state-chip local-chip">100% LOCAL · ZERO EGRESS</span>
+        </div>
+      </header>
+
+      <section class="card language-card section-language">
+        <label for="language-select" data-i18n="language">Interface language</label>
+        <select id="language-select" aria-label="Interface language"></select>
+        <p class="hint">Language preference is stored locally on this device.</p>
+      </section>
+
+      <section class="card section-protection">
+        <h2>Protection Mode</h2>
+        <label class="toggle-row">
+          <input type="checkbox" id="pause-checkbox" />
+          <span>Pause L1–L2 masking (L3–L4 high-risk masking stays active)</span>
+        </label>
+      </section>
+
+      <section class="card pro-access-card" id="pro-access">
+        <h2>Pro Access · L3/L4</h2>
+        <p class="hint">L1/L2 remain free. Enter a signed offline license to unlock L3/L4; verification runs locally and sends nothing to a server.</p>
+        <label for="pro-license-input">Signed Pro license</label>
+        <textarea id="pro-license-input" rows="3" spellcheck="false" placeholder='{"payload":"…","signature":"…"}'></textarea>
+        <p class="hint" id="pro-access-indicator" role="status">PRO LOCKED</p>
+      </section>
+
+      <section class="card section-policy">
+        <h2>Risk Level Policy (Immutable Local Floor)</h2>
+        <p class="hint">
+          L3 currently covers payment card numbers that pass Luhn validation. L4 covers supported API/private-key patterns, secret-like assignments, and local glossary terms. The local floor always masks matches; choose <strong>review</strong> to inspect the masked draft before sending again, or <strong>block</strong> to stop sending. Detection is pattern-based and not exhaustive.
+        </p>
+        <div class="policy-grid" id="policy-grid"></div>
+      </section>
+
+      <section class="card section-glossary">
+        <h2>Local Custom Glossary</h2>
+        <p class="hint">
+          One term per line (project codenames, internal aliases). Stored only in local browser storage and never sent externally.
+        </p>
+        <textarea id="glossary-input" rows="4" placeholder="Project-Orion&#10;Internal-Client-Name"></textarea>
+        <div class="row-end">
+          <span class="feedback" id="save-feedback" role="status"></span>
+        <button type="button" class="btn btn-primary" id="save-settings-btn" data-i18n="save">
+            Save Settings
+          </button>
+        </div>
+      </section>
+
+      <section class="card section-history">
+        <h2>7-Day Local Activity History (Metadata Only)</h2>
+        <p class="hint">
+          Stores only category, L1–L4 level, count, action, and coverage state for 7 days on this device. Zero raw prompts, values, tokens, filenames, or URLs.
+        </p>
+        <div class="history-controls">
+          <label class="toggle-row">
+            <input type="checkbox" id="history-enabled-checkbox" />
+            <span>Enable 7-day local metadata history</span>
+          </label>
+          <button type="button" class="btn btn-secondary" id="clear-history-btn">
+            Clear History
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Source</th>
+              <th>Category</th>
+              <th>Level</th>
+              <th>Count</th>
+              <th>Action</th>
+              <th>Coverage</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </section>
+
+      <section class="card section-coverage">
+        <h2>Declared Detection Coverage &amp; Limitations</h2>
+        <p class="hint">
+          Silent Redact uses local pattern and context rules. No pattern detector is exhaustive.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Level</th>
+              <th>Method</th>
+              <th>Known Limitations</th>
+            </tr>
+          </thead>
+          <tbody id="coverage-body"></tbody>
+        </table>
+      </section>
+
+      <section class="card section-managed">
+        <h2>Managed Organization Policy</h2>
+        <p class="hint" id="managed-policy-status">Checking chrome.storage.managed…</p>
+      </section>
+    </main>
+    <script type="module" src="./src/options/main.ts"></script>
+  </body>
+</html>

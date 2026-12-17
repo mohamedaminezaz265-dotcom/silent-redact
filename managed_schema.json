@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "policyPackage": {
+      "type": "string",
+      "description": "Serialized signed Silent Redact device policy package."
+    }
+  }
+}

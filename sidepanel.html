@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Silent Redact — Safe Composer</title>
+    <link rel="stylesheet" href="./src/sidepanel/sidepanel.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" id="status-dot" aria-hidden="true"></span>
+          <div>
+            <h1>Silent Redact</h1>
+            <p class="subtitle" id="host-label">Checking active tab…</p>
+          </div>
+        </div>
+        <div class="badge-group">
+          <span class="status-badge" id="capability-badge">Checking</span>
+          <span class="status-badge" id="status-badge">Protected</span>
+        </div>
+      </header>
+
+      <div class="banner warning hidden" id="paused-banner" role="alert">
+        <strong>Paused / Unprotected:</strong> Masking and sending are disabled. Resume protection in the popup or below to continue safely.
+        <button type="button" class="btn btn-sm" id="resume-btn">Resume Protection</button>
+      </div>
+
+      <div class="banner info hidden" id="expired-banner" role="status">
+        <span id="expired-message">Session vault cleared.</span>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Safe Composer</h2>
+          <span class="meta" id="vault-count">0 tokens in volatile vault</span>
+        </div>
+        <label class="sr-only" for="raw-prompt">Draft prompt locally</label>
+        <textarea
+          id="raw-prompt"
+          rows="5"
+          placeholder="Draft or paste sensitive text here. Masking runs 100% locally in volatile memory…"
+        ></textarea>
+
+        <div class="findings-row" id="findings-row">
+          <span class="muted">No sensitive entities detected yet.</span>
+        </div>
+
+        <div class="preview-box">
+          <div class="preview-header">
+            <span>Masked Preview (Safe to Send)</span>
+            <button type="button" class="btn-link" id="clear-composer-btn">Clear</button>
+          </div>
+          <pre id="masked-preview" class="masked-preview">Masked output will appear here…</pre>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" id="copy-masked-btn" disabled>
+            Copy Masked
+          </button>
+          <button type="button" class="btn btn-primary" id="send-masked-btn" disabled>
+            Send Masked to AI Tab
+          </button>
+        </div>
+        <p class="feedback" id="composer-feedback" role="status"></p>
+
+        <div class="file-sanitizer">
+          <div class="preview-header">
+            <span>Sanitize Local File (.txt, .csv, .json, .env, .log)</span>
+            <span class="meta">Max 10 MiB/file • 20 MiB/batch</span>
+          </div>
+          <input
+            type="file"
+            id="file-input"
+            class="file-input"
+            accept=".txt,.csv,.json,.env,.log"
+            multiple
+          />
+          <div id="file-results" class="file-results"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Private Response Reconstruction</h2>
+          <button type="button" class="btn-link danger" id="clear-vault-btn">
+            Clear Vault
+          </button>
+        </div>
+        <label class="sr-only" for="ai-response">AI response with tokens</label>
+        <textarea
+          id="ai-response"
+          rows="4"
+          placeholder="Paste AI response containing [EMAIL_1], [API_KEY_1], etc. to restore locally…"
+        ></textarea>
+
+        <div class="preview-box">
+          <div class="preview-header">
+            <span>Reconstructed Output (Local Only)</span>
+            <button type="button" class="btn-link" id="copy-rehydrated-btn">Copy</button>
+          </div>
+          <pre id="rehydrated-output" class="masked-preview">Reconstructed output will appear here…</pre>
+        </div>
+        <p class="feedback" id="rehydrate-feedback" role="status"></p>
+      </section>
+
+      <footer class="footer">
+        <span>L1–L2 protection always free &amp; local</span>
+        <button type="button" class="btn-link" id="open-options-btn">Settings</button>
+      </footer>
+    </div>
+    <script type="module" src="./src/sidepanel/main.ts"></script>
+  </body>
+</html>

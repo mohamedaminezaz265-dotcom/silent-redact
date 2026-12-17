@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Silent Redact</title>
+    <link rel="stylesheet" href="./src/popup/popup.css" />
+  </head>
+  <body>
+    <main class="popup" aria-label="Silent Redact controls">
+      <header class="topbar">
+        <div class="brand">
+          <img class="brand-mark" src="./icons/icon32.png" alt="" aria-hidden="true" />
+          <div class="brand-copy"><h1>Silent Redact</h1><span class="tier" id="tier-badge">FREE TIER</span></div>
+        </div>
+        <button id="options-top" class="icon-button" type="button" aria-label="Open Options" title="Open Options">⚙</button>
+      </header>
+
+      <div class="status-strip">
+        <div id="protection-pill" class="protection-pill"><span class="status-dot"></span><span id="protection-status-label">L1/L2 ACTIVE</span></div>
+        <div class="egress-pill" data-i18n="zeroEgress">ZERO EGRESS</div>
+      </div>
+
+      <section class="controls" aria-label="Protection controls">
+        <label class="control-row master-row" for="master-toggle">
+          <span class="control-copy"><strong>Extension Protection</strong><small>Master control · high-risk floor remains</small></span>
+          <span class="switch-wrap"><input id="master-toggle" class="switch" type="checkbox" role="switch" checked /><span id="master-state" class="switch-state">ON</span></span>
+        </label>
+        <label class="control-row" for="mask-toggle">
+          <span class="control-copy"><strong data-i18n="mask">Mask-on-Send</strong><small>L1/L2 · volatile RAM</small></span>
+          <span class="switch-wrap"><input id="mask-toggle" class="switch" type="checkbox" role="switch" checked /><span id="mask-state" class="switch-state">ON</span></span>
+        </label>
+        <label class="control-row" for="rehydrate-toggle">
+          <span class="control-copy"><strong data-i18n="rehydrate">Auto-Rehydrate</strong><small>Restore response text locally</small></span>
+          <span class="switch-wrap"><input id="rehydrate-toggle" class="switch" type="checkbox" role="switch" checked /><span id="rehydrate-state" class="switch-state">ON</span></span>
+        </label>
+        <p id="paused-controls-note" class="paused-controls-note" hidden>Controls are temporarily off. Your saved choices return when protection resumes.</p>
+        <p id="settings-status" class="inline-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="levels-card" aria-label="Sensitivity level controls">
+        <div class="levels-heading"><h2 data-i18n="levels">LEVELS</h2><span id="level-summary">L1–L2 ACTIVE</span></div>
+        <div class="level-grid">
+          <label class="level-control" id="level-control-L1"><input id="level-L1" type="checkbox" checked /><span>L1</span></label>
+          <label class="level-control" id="level-control-L2"><input id="level-L2" type="checkbox" checked /><span>L2</span></label>
+          <div class="level-control pro-level" id="level-control-L3"><button id="level-L3" type="button"><span>L3</span><b class="level-lock">PRO</b></button><select id="action-L3" aria-label="L3 action" disabled><option value="mask">MASK</option><option value="review">REVIEW</option><option value="block">BLOCK</option></select></div>
+          <div class="level-control pro-level" id="level-control-L4"><button id="level-L4" type="button"><span>L4</span><b class="level-lock">PRO</b></button><select id="action-L4" aria-label="L4 action" disabled><option value="mask">MASK</option><option value="review">REVIEW</option><option value="block">BLOCK</option></select></div>
+        </div>
+        <div id="level-detail" class="level-detail" hidden>
+          <div><strong id="level-detail-title">Pro protection</strong><p id="level-detail-copy"></p><p id="level-progression" class="level-detail-actions" hidden></p><p id="level-action-floor" class="level-detail-actions">Action choices: <b>MASK</b> · <b>REVIEW</b> · <b>BLOCK</b><br />High-risk masking floor remains active while paused.</p><p id="level-privacy-benefit" class="level-detail-actions" hidden></p></div>
+          <button id="level-options" type="button">Open Pro unlock</button>
+        </div>
+      </section>
+
+      <section class="vault-card" aria-labelledby="vault-title">
+        <div class="vault-head">
+          <div><h2 id="vault-title">SESSION VAULT</h2><p>Current tab · local memory only</p></div>
+          <div id="token-total" class="token-total" aria-label="Vault token count">—</div>
+        </div>
+        <div id="category-list" class="category-list" aria-label="Masked category counts"></div>
+        <div class="vault-actions"><span id="vault-status" role="status" aria-live="polite">Checking active tab…</span><button id="clear-vault" class="clear-button" type="button">Clear Vault</button></div>
+      </section>
+
+      <details class="preview-card" id="team-preview">
+        <summary><span><span class="preview-label">PRO / TEAM PREVIEW</span><strong>Tools for shared protection</strong></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+        <p class="preview-features">Shared Team Rules <i>·</i> Central Policies <i>·</i> Audit Logs</p>
+        <p class="preview-note">Preview only. No billing required.</p>
+      </details>
+
+      <footer class="footer"><span>100% Local <i>•</i> Zero Data Egress</span><button id="options-bottom" class="footer-link" type="button">Options</button></footer>
+    </main>
+    <script type="module" src="./src/popup/main.ts"></script>
+  </body>
+</html>
