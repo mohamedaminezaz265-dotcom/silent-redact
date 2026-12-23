@@ -33,6 +33,14 @@ const coverageBody = document.getElementById("coverage-body") as HTMLElement;
 const managedPolicyStatus = document.getElementById("managed-policy-status") as HTMLElement;
 
 const levelSelects = new Map<RiskLevel, HTMLSelectElement>();
+let savedLanguage: UserSettings["language"] = "en";
+let savedHistoryEnabled = false;
+
+function showSaveError(message: string): void {
+  saveBtn.dataset.state = "error";
+  saveFeedback.dataset.state = "error";
+  saveFeedback.textContent = message;
+}
 
 function markUnsaved(): void {
   saveBtn.dataset.state = "unsaved";
@@ -143,6 +151,8 @@ async function init(): Promise<void> {
     loadActivityHistory(),
   ]);
   pauseCheckbox.checked = settings.paused;
+  savedLanguage = settings.language;
+  savedHistoryEnabled = settings.historyEnabled;
   languageSelect.value = settings.language;
   applyTranslations(document.documentElement, settings.language);
   proLicenseInput.value = settings.proLicense;
@@ -161,28 +171,52 @@ async function init(): Promise<void> {
 }
 
 languageSelect.addEventListener("change", () => {
+  languageSelect.disabled = true;
   void sendRuntimeMessage<UserSettings>({ type: "UPDATE_SETTINGS", settings: { language: languageSelect.value as UserSettings["language"] } }).then((res) => {
     if (res.ok) {
+      savedLanguage = res.data.language;
+      languageSelect.value = savedLanguage;
       applyTranslations(document.documentElement, res.data.language);
       saveFeedback.textContent = "Language saved locally.";
       saveFeedback.dataset.state = "saved";
       saveBtn.dataset.state = "saved";
+    } else {
+      languageSelect.value = savedLanguage;
+      showSaveError("Could not save language. Previous selection restored.");
     }
-  });
+  }).finally(() => { languageSelect.disabled = false; });
 });
 
 for (const input of [pauseCheckbox, proLicenseInput, glossaryInput]) input.addEventListener("input", markUnsaved);
 pauseCheckbox.addEventListener("change", markUnsaved);
 
 historyCheckbox.addEventListener("change", () => {
+  historyCheckbox.disabled = true;
   void sendRuntimeMessage<UserSettings>({
     type: "UPDATE_SETTINGS",
     settings: { historyEnabled: historyCheckbox.checked },
-  });
+  }).then((res) => {
+    if (res.ok) {
+      savedHistoryEnabled = res.data.historyEnabled;
+      historyCheckbox.checked = savedHistoryEnabled;
+      saveFeedback.dataset.state = "saved";
+      saveFeedback.textContent = "History setting saved locally.";
+    } else {
+      historyCheckbox.checked = savedHistoryEnabled;
+      showSaveError("Could not save history setting. Previous selection restored.");
+    }
+  }).finally(() => { historyCheckbox.disabled = false; });
 });
 
 clearHistoryBtn.addEventListener("click", () => {
-  void clearActivityHistory().then(() => renderHistoryTable([]));
+  clearHistoryBtn.disabled = true;
+  void clearActivityHistory().then(() => {
+    renderHistoryTable([]);
+    saveFeedback.dataset.state = "saved";
+    saveFeedback.textContent = "History cleared locally.";
+  }).catch(() => {
+    showSaveError("Could not clear history. Please try again.");
+  }).finally(() => { clearHistoryBtn.disabled = false; });
 });
 
 saveBtn.addEventListener("click", () => {

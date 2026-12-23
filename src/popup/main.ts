@@ -195,7 +195,7 @@ for (const level of proLevels) {
 }
 
 $("level-options").addEventListener("click", () => {
-  void chrome.tabs.create({ url: chrome.runtime.getURL("options.html#pro-access") });
+  void chrome.tabs.create({ url: chrome.runtime.getURL("dist/options.html#pro-access") });
 });
 
 masterToggle.addEventListener("change", async () => {
