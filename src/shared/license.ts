@@ -47,6 +47,6 @@ export async function verifyProLicense(
     if (payload.product !== "silent-redact" || typeof payload.licenseId !== "string" || !payload.licenseId.trim()) return false;
     if (typeof payload.issuedAt !== "string" || typeof payload.expiresAt !== "string" || !Array.isArray(payload.features)) return false;
     const issuedAt = Date.parse(payload.issuedAt), expiresAt = Date.parse(payload.expiresAt);
-    return Number.isFinite(issuedAt) && Number.isFinite(expiresAt) && issuedAt <= now && expiresAt > now && expiresAt > issuedAt && payload.features.includes("L3") && payload.features.includes("L4");
+    return Number.isFinite(issuedAt) && Number.isFinite(expiresAt) && issuedAt <= now && expiresAt > now && expiresAt > issuedAt && (payload.features.includes("all") || (payload.features.includes("L3") && payload.features.includes("L4")));
   } catch { return false; }
 }

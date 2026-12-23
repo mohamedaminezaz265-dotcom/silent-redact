@@ -36,7 +36,7 @@ async function signedLicense(orderId: string, env: Env): Promise<string> {
     licenseId: `lemon-order-${orderId}`,
     issuedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + YEAR_MS).toISOString(),
-    features: ["L3", "L4"],
+    features: ["all"],
   }));
   const privateKey = await crypto.subtle.importKey("pkcs8", decodePem(env.ED25519_PRIVATE_KEY), { name: "Ed25519" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", privateKey, payload));

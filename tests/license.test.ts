@@ -6,7 +6,7 @@ async function signedFixture(overrides: Record<string, unknown> = {}) {
   const publicKey = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const payload = new TextEncoder().encode(JSON.stringify({
     product: "silent-redact", licenseId: "offline-test", issuedAt: "2026-01-01T00:00:00Z",
-    expiresAt: "2027-01-01T00:00:00Z", features: ["L3", "L4"], ...overrides,
+    expiresAt: "2027-01-01T00:00:00Z", features: ["all"], ...overrides,
   }));
   const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, payload));
   const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
