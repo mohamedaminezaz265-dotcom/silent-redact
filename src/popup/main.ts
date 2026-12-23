@@ -35,8 +35,9 @@ const levelActionFloor = $("level-action-floor");
 
 function renderLevels(): void {
   if (!currentSettings) return;
+  (document.getElementById("all-access-banner") as HTMLElement).hidden = currentSettings.proUnlocked;
   levelActionFloor.textContent = `${translate(currentSettings.language, "actions")} · ${translate(currentSettings.language, "floor")}`;
-  tierBadge.textContent = currentSettings.proUnlocked ? "PRO TIER" : "FREE TIER";
+  tierBadge.textContent = currentSettings.proUnlocked ? "ALL-ACCESS ACTIVE" : "ALL-ACCESS AVAILABLE";
   for (const level of levelCheckboxes) {
     const input = $(`level-${level}`) as HTMLInputElement;
     const row = $(`level-control-${level}`);
@@ -197,6 +198,9 @@ for (const level of proLevels) {
 $("level-options").addEventListener("click", () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL("dist/options.html#pro-access") });
 });
+
+(document.getElementById("all-access-link") as HTMLAnchorElement).href =
+  chrome.runtime.getURL("dist/options.html#pro-access");
 
 masterToggle.addEventListener("change", async () => {
   masterToggle.disabled = true;

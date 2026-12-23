@@ -156,8 +156,8 @@ async function init(): Promise<void> {
   languageSelect.value = settings.language;
   applyTranslations(document.documentElement, settings.language);
   proLicenseInput.value = settings.proLicense;
-  proAccessIndicator.textContent = settings.proUnlocked ? "PRO UNLOCKED · SIGNATURE VERIFIED" : "PRO LOCKED · LICENSE NOT VERIFIED";
-  tierPill.textContent = settings.proUnlocked ? "PRO TIER" : "FREE TIER";
+  proAccessIndicator.textContent = settings.proUnlocked ? "ALL-ACCESS ACTIVE" : "ENTER AN ALL-ACCESS LICENSE";
+  tierPill.textContent = settings.proUnlocked ? "ALL-ACCESS ACTIVE" : "ALL-ACCESS AVAILABLE";
   historyCheckbox.checked = settings.historyEnabled;
   renderStatusPill(settings.paused);
   renderPolicyControls(settings);
@@ -245,8 +245,8 @@ saveBtn.addEventListener("click", () => {
   }).then((res) => {
     if (res.ok) {
       renderStatusPill(res.data.paused);
-      proAccessIndicator.textContent = res.data.proUnlocked ? "PRO UNLOCKED · SIGNATURE VERIFIED" : "PRO LOCKED · LICENSE NOT VERIFIED";
-      tierPill.textContent = res.data.proUnlocked ? "PRO TIER" : "FREE TIER";
+      proAccessIndicator.textContent = res.data.proUnlocked ? "ALL-ACCESS ACTIVE" : "ENTER AN ALL-ACCESS LICENSE";
+      tierPill.textContent = res.data.proUnlocked ? "ALL-ACCESS ACTIVE" : "ALL-ACCESS AVAILABLE";
       renderPolicyControls(res.data);
       saveBtn.dataset.state = "saved";
       saveFeedback.dataset.state = "saved";

@@ -14,10 +14,11 @@
           <p class="subtitle">
             Local-first protection. When paused, L1–L2 masking is off; L3–L4 masking remains active.
           </p>
+          <a href="#pro-access">View All-Access options</a>
         </div>
         <div class="header-state" aria-label="Current protection summary">
           <span class="pill" id="options-status-pill">Protected</span>
-          <span class="state-chip tier-chip" id="options-tier-pill">FREE TIER</span>
+          <span class="state-chip tier-chip" id="options-tier-pill">ALL-ACCESS</span>
           <span class="state-chip local-chip">100% LOCAL · ZERO EGRESS</span>
         </div>
       </header>
@@ -37,9 +38,9 @@
       </section>
 
       <section class="card pro-access-card" id="pro-access">
-        <h2>Pro Access · L3/L4</h2>
-        <p class="hint">L1/L2 remain free. Enter a signed offline license to unlock L3/L4; verification runs locally and sends nothing to a server.</p>
-        <label for="pro-license-input">Signed Pro license</label>
+        <h2>All-Access</h2>
+        <p class="hint">Explore the 7-day All-Access trial or enter your license for L3/L4 access.</p>
+        <label for="pro-license-input">All-Access license</label>
         <textarea id="pro-license-input" rows="3" spellcheck="false" placeholder='{"payload":"…","signature":"…"}'></textarea>
         <p class="hint" id="pro-access-indicator" role="status">PRO LOCKED</p>
       </section>
