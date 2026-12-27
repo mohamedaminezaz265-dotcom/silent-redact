@@ -57,13 +57,14 @@ function formatExpirationReason(reason: SessionExpirationReason): string {
 function updateVaultCounter(): void {
   const count = controller.vaultTokenCount;
   vaultCountEl.textContent = `${count} token${count === 1 ? "" : "s"} in volatile vault`;
+  clearVaultBtn.disabled = count === 0;
 }
 
 function renderStatus(): void {
   const paused = controller.settings.paused;
   statusDot.classList.toggle("paused", paused);
   statusBadge.classList.toggle("paused", paused);
-  statusBadge.textContent = paused ? "Paused / Unprotected" : "Protected • L1–L2 Free";
+  statusBadge.textContent = paused ? "Standard masking paused" : "Protection active";
   pausedBanner.classList.toggle("hidden", !paused);
 
   if (activeContext) {
@@ -171,6 +172,10 @@ async function refreshContext(): Promise<void> {
   });
   if (!res.ok) {
     hostLabel.textContent = "Unable to read tab context";
+    capabilityBadge.textContent = "Unavailable";
+    capabilityBadge.classList.add("paused");
+    updateVaultCounter();
+    renderStatus();
     return;
   }
 

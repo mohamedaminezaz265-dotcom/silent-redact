@@ -342,14 +342,13 @@ export class DirectAutoMaskController {
     }
     try {
       const scope = this.currentScope();
+      const includeLevels =
+        !this.#settings.paused && this.#settings.maskOnSend
+          ? (["L1", "L2", "L3", "L4"] as const)
+          : (["L3", "L4"] as const);
       const result = maskForSession(currentText, scope, this.#vault, {
         glossary: this.#settings.glossary,
-        includeLevels: [
-          ...(!this.#settings.paused && this.#settings.maskOnSend
-            ? (["L1", "L2"] as const).filter((level) => this.#settings.enabledLevels[level])
-            : []),
-          ...(this.#settings.proUnlocked ? (["L3", "L4"] as const) : []),
-        ],
+        includeLevels,
       });
 
       if (result.findings.length === 0) {

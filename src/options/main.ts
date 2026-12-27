@@ -8,13 +8,10 @@ import type { ActivityEntry, RiskLevel, UserSettings } from "../shared/contracts
 import { sendRuntimeMessage } from "../shared/messaging";
 import { loadManagedPolicyRaw, loadUserSettings } from "../shared/storage";
 import { applyTranslations, LANGUAGE_OPTIONS } from "../shared/i18n";
+import { billingBadge, checkoutUrl, portalUrl, readBillingDisplay, type BillingDisplay } from "../shared/billingDisplay";
 
-const LEVELS: readonly { level: RiskLevel; label: string }[] = [
-  { level: "L1", label: "L1 — Contact (Free)" },
-  { level: "L2", label: "L2 — IDs & Health (Free)" },
-  { level: "L3", label: "L3 — Payment cards (Luhn checked)" },
-  { level: "L4", label: "L4 — API keys, private keys & secrets" },
-];
+const RISK_LEVELS: readonly RiskLevel[] = ["L1", "L2", "L3", "L4"];
+const ACTION_RANK: Record<Action, number> = { allow: 0, mask: 1, review: 2, block: 3 };
 
 const statusPill = document.getElementById("options-status-pill") as HTMLElement;
 const pauseCheckbox = document.getElementById("pause-checkbox") as HTMLInputElement;
@@ -22,7 +19,7 @@ const proLicenseInput = document.getElementById("pro-license-input") as HTMLText
 const proAccessIndicator = document.getElementById("pro-access-indicator") as HTMLElement;
 const tierPill = document.getElementById("options-tier-pill") as HTMLElement;
 const languageSelect = document.getElementById("language-select") as HTMLSelectElement;
-const policyGrid = document.getElementById("policy-grid") as HTMLElement;
+const protectionActionSelect = document.getElementById("protection-action") as HTMLSelectElement;
 const glossaryInput = document.getElementById("glossary-input") as HTMLTextAreaElement;
 const saveBtn = document.getElementById("save-settings-btn") as HTMLButtonElement;
 const saveFeedback = document.getElementById("save-feedback") as HTMLElement;
@@ -32,9 +29,115 @@ const historyBody = document.getElementById("history-body") as HTMLElement;
 const coverageBody = document.getElementById("coverage-body") as HTMLElement;
 const managedPolicyStatus = document.getElementById("managed-policy-status") as HTMLElement;
 
-const levelSelects = new Map<RiskLevel, HTMLSelectElement>();
 let savedLanguage: UserSettings["language"] = "en";
 let savedHistoryEnabled = false;
+let latestBilling: BillingDisplay = { status: "none" };
+let latestProUnlocked = false;
+
+function formatBillingStatusText(billing: BillingDisplay): string {
+  switch (billing.status) {
+    case "trialing":
+      return "Plan · FREE TRIAL · 7D (auto-renews unless canceled in customer portal)";
+    case "active":
+      return "Plan · PRO (active subscription)";
+    case "canceled":
+      return "Plan · FREE (subscription canceled)";
+    case "past_due":
+      return "Plan · FREE (payment past due — manage in customer portal)";
+    default:
+      return "Plan · FREE (7-day trial available via hosted checkout)";
+  }
+}
+
+function updateTierPill(): void {
+  if (latestBilling.status === "active" || latestBilling.status === "trialing") {
+    tierPill.textContent = billingBadge(latestBilling.status);
+  } else if (latestProUnlocked) {
+    tierPill.textContent = "PRO";
+  } else {
+    tierPill.textContent = billingBadge(latestBilling.status);
+  }
+}
+
+function updateLicenseIndicator(settings: Pick<UserSettings, "proUnlocked" | "proLicense">): void {
+  if (settings.proUnlocked) {
+    proAccessIndicator.textContent = "Offline Pro license active";
+  } else if (settings.proLicense.trim().length > 0) {
+    proAccessIndicator.textContent = "Invalid or expired license";
+  } else {
+    proAccessIndicator.textContent = "No offline license active";
+  }
+}
+
+async function renderBilling(): Promise<void> {
+  const status = document.getElementById("billing-status") as HTMLElement;
+  const help = document.getElementById("billing-help") as HTMLElement;
+  const checkout = document.getElementById("billing-checkout") as HTMLAnchorElement;
+  const portal = document.getElementById("billing-portal") as HTMLAnchorElement;
+  const setLink = (link: HTMLAnchorElement, url: string | undefined): void => {
+    if (url) {
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.removeAttribute("aria-disabled");
+      link.removeAttribute("tabindex");
+    } else {
+      link.removeAttribute("href");
+      link.removeAttribute("target");
+      link.removeAttribute("rel");
+      link.setAttribute("aria-disabled", "true");
+      link.setAttribute("tabindex", "-1");
+    }
+  };
+  const hasCheckoutEnv =
+    typeof import.meta.env.VITE_BILLING_CHECKOUT_URL === "string" &&
+    import.meta.env.VITE_BILLING_CHECKOUT_URL.trim().length > 0;
+  const hasPortalEnv =
+    typeof import.meta.env.VITE_BILLING_PORTAL_URL === "string" &&
+    import.meta.env.VITE_BILLING_PORTAL_URL.trim().length > 0;
+
+  try {
+    latestBilling = await readBillingDisplay();
+  } catch {
+    latestBilling = { status: "none" };
+  }
+
+  updateTierPill();
+  status.textContent = formatBillingStatusText(latestBilling);
+
+  const canStartTrial = latestBilling.status === "none" || latestBilling.status === "canceled";
+  const checkoutLink = canStartTrial && hasCheckoutEnv ? checkoutUrl() : undefined;
+  const isPortalEligible = latestBilling.status === "active";
+  const portalLink = isPortalEligible && hasPortalEnv ? portalUrl(latestBilling) : undefined;
+
+  setLink(checkout, checkoutLink);
+  setLink(portal, portalLink);
+  checkout.hidden = !canStartTrial;
+
+  const notes: string[] = [];
+  if (canStartTrial && !checkoutLink) {
+    notes.push("Hosted checkout is not configured yet. Start 7-day trial is disabled.");
+  }
+  if (!isPortalEligible) {
+    notes.push("Billing portal is available only with an active Pro subscription.");
+  } else if (!portalLink) {
+    notes.push("Customer portal is not configured yet.");
+  }
+  help.textContent = notes.join(" ");
+}
+
+for (const linkId of ["billing-checkout", "billing-portal"] as const) {
+  const link = document.getElementById(linkId);
+  link?.addEventListener("click", (event) => {
+    if (link.getAttribute("aria-disabled") === "true" || !link.getAttribute("href")) {
+      event.preventDefault();
+    }
+  });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.billing) void renderBilling();
+});
 
 function showSaveError(message: string): void {
   saveBtn.dataset.state = "error";
@@ -54,54 +157,28 @@ function renderCoverageTable(): void {
     const tr = document.createElement("tr");
     const tdCat = document.createElement("td");
     tdCat.textContent = entry.category;
-    const tdLvl = document.createElement("td");
-    tdLvl.textContent = entry.level;
     const tdMethod = document.createElement("td");
     tdMethod.textContent = entry.coverage;
     const tdLim = document.createElement("td");
     tdLim.textContent = entry.limitations.join(" ");
-    tr.append(tdCat, tdLvl, tdMethod, tdLim);
+    tr.append(tdCat, tdMethod, tdLim);
     coverageBody.appendChild(tr);
   }
 }
 
-function renderPolicyControls(settings: UserSettings): void {
-  policyGrid.innerHTML = "";
-  levelSelects.clear();
-
-  for (const { level, label } of LEVELS) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "policy-item";
-    const isProLevel = level === "L3" || level === "L4";
-    if (isProLevel && !settings.proUnlocked) wrapper.classList.add("locked");
-
-    const lbl = document.createElement("label");
-    lbl.htmlFor = `policy-${level}`;
-    lbl.textContent = label;
-
-    const select = document.createElement("select");
-    select.id = `policy-${level}`;
-    select.disabled = isProLevel && !settings.proUnlocked;
-    for (const optionValue of ["mask", "review", "block"] as const) {
-      const opt = document.createElement("option");
-      opt.value = optionValue;
-      opt.textContent = optionValue.toUpperCase();
-      select.appendChild(opt);
+function resolveUnifiedAction(settings: UserSettings): Action {
+  let strongest: Action = "mask";
+  for (const level of RISK_LEVELS) {
+    const resolved = resolveAction(level, settings.actions[level]);
+    if (ACTION_RANK[resolved] > ACTION_RANK[strongest]) {
+      strongest = resolved;
     }
-    select.value = resolveAction(level, settings.actions[level]);
-    select.addEventListener("change", markUnsaved);
-    levelSelects.set(level, select);
-
-    wrapper.append(lbl);
-    if (isProLevel && !settings.proUnlocked) {
-      const lock = document.createElement("span");
-      lock.className = "pro-lock";
-      lock.textContent = "PRO · LOCKED";
-      wrapper.append(lock);
-    }
-    wrapper.append(select);
-    policyGrid.appendChild(wrapper);
   }
+  return strongest;
+}
+
+function renderPolicyControl(settings: UserSettings): void {
+  protectionActionSelect.value = resolveUnifiedAction(settings);
 }
 
 function renderHistoryTable(entries: readonly ActivityEntry[]): void {
@@ -109,7 +186,7 @@ function renderHistoryTable(entries: readonly ActivityEntry[]): void {
   if (entries.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.textContent = "No activity recorded in the last 7 days.";
     tr.appendChild(td);
     historyBody.appendChild(tr);
@@ -122,7 +199,6 @@ function renderHistoryTable(entries: readonly ActivityEntry[]): void {
       new Date(entry.timestamp).toLocaleString(),
       entry.source,
       entry.category,
-      entry.level,
       String(entry.count),
       entry.action.toUpperCase(),
       entry.coverageState,
@@ -138,29 +214,34 @@ function renderHistoryTable(entries: readonly ActivityEntry[]): void {
 
 function renderStatusPill(paused: boolean): void {
   statusPill.classList.toggle("paused", paused);
-  statusPill.textContent = paused ? "L1–L2 paused · L3–L4 still masked" : "Protection active · L1–L4 floor";
+  statusPill.textContent = paused ? "Standard masking paused · high-risk masking active" : "Protection active";
 }
 
 async function init(): Promise<void> {
   for (const option of LANGUAGE_OPTIONS) {
-    const item = document.createElement("option"); item.value = option.code; item.textContent = option.label; languageSelect.append(item);
+    const item = document.createElement("option");
+    item.value = option.code;
+    item.textContent = option.label;
+    languageSelect.append(item);
   }
   renderCoverageTable();
   const [settings, history] = await Promise.all([
     loadUserSettings(),
     loadActivityHistory(),
+    renderBilling(),
   ]);
   pauseCheckbox.checked = settings.paused;
   savedLanguage = settings.language;
   savedHistoryEnabled = settings.historyEnabled;
+  latestProUnlocked = settings.proUnlocked;
   languageSelect.value = settings.language;
   applyTranslations(document.documentElement, settings.language);
   proLicenseInput.value = settings.proLicense;
-  proAccessIndicator.textContent = settings.proUnlocked ? "ALL-ACCESS ACTIVE" : "ENTER AN ALL-ACCESS LICENSE";
-  tierPill.textContent = settings.proUnlocked ? "ALL-ACCESS ACTIVE" : "ALL-ACCESS AVAILABLE";
+  updateLicenseIndicator(settings);
+  updateTierPill();
   historyCheckbox.checked = settings.historyEnabled;
   renderStatusPill(settings.paused);
-  renderPolicyControls(settings);
+  renderPolicyControl(settings);
   renderHistoryTable(history);
   glossaryInput.value = settings.glossary.join("\n");
 
@@ -172,7 +253,10 @@ async function init(): Promise<void> {
 
 languageSelect.addEventListener("change", () => {
   languageSelect.disabled = true;
-  void sendRuntimeMessage<UserSettings>({ type: "UPDATE_SETTINGS", settings: { language: languageSelect.value as UserSettings["language"] } }).then((res) => {
+  void sendRuntimeMessage<UserSettings>({
+    type: "UPDATE_SETTINGS",
+    settings: { language: languageSelect.value as UserSettings["language"] },
+  }).then((res) => {
     if (res.ok) {
       savedLanguage = res.data.language;
       languageSelect.value = savedLanguage;
@@ -189,6 +273,7 @@ languageSelect.addEventListener("change", () => {
 
 for (const input of [pauseCheckbox, proLicenseInput, glossaryInput]) input.addEventListener("input", markUnsaved);
 pauseCheckbox.addEventListener("change", markUnsaved);
+protectionActionSelect.addEventListener("change", markUnsaved);
 
 historyCheckbox.addEventListener("change", () => {
   historyCheckbox.disabled = true;
@@ -223,10 +308,10 @@ saveBtn.addEventListener("click", () => {
   saveBtn.dataset.state = "saving";
   saveFeedback.dataset.state = "saving";
   saveFeedback.textContent = "Saving locally…";
+  const selectedAction = (protectionActionSelect.value as Action) || "mask";
   const actions = {} as Record<RiskLevel, Action>;
-  for (const { level } of LEVELS) {
-    const select = levelSelects.get(level);
-    actions[level] = resolveAction(level, (select?.value as Action) ?? "mask");
+  for (const level of RISK_LEVELS) {
+    actions[level] = resolveAction(level, selectedAction);
   }
   const glossary = glossaryInput.value
     .split(/\r?\n/)
@@ -244,10 +329,11 @@ saveBtn.addEventListener("click", () => {
     },
   }).then((res) => {
     if (res.ok) {
+      latestProUnlocked = res.data.proUnlocked;
       renderStatusPill(res.data.paused);
-      proAccessIndicator.textContent = res.data.proUnlocked ? "ALL-ACCESS ACTIVE" : "ENTER AN ALL-ACCESS LICENSE";
-      tierPill.textContent = res.data.proUnlocked ? "ALL-ACCESS ACTIVE" : "ALL-ACCESS AVAILABLE";
-      renderPolicyControls(res.data);
+      updateLicenseIndicator(res.data);
+      updateTierPill();
+      renderPolicyControl(res.data);
       saveBtn.dataset.state = "saved";
       saveFeedback.dataset.state = "saved";
       saveFeedback.textContent = "Settings saved locally.";

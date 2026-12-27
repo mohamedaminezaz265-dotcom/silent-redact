@@ -8,13 +8,21 @@ import {
 } from "./contracts";
 
 const SETTINGS_STORAGE_KEY = "silentRedact.settings.v1";
+export const LEGACY_STORAGE_KEYS = [
+  "levels",
+  "activeTier",
+  "sensitivityLevels",
+] as const;
+const LEGACY_NESTED_SETTINGS_KEYS = [
+  ...LEGACY_STORAGE_KEYS,
+  "enabledLevels",
+] as const;
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   paused: false,
   proUnlocked: false,
   proLicense: "",
   language: "en",
-  enabledLevels: { L1: true, L2: true, L3: true, L4: true },
   maskOnSend: true,
   autoRehydrate: true,
   actions: {
@@ -66,12 +74,6 @@ export function normalizeUserSettings(raw: unknown): UserSettings {
     proUnlocked: false,
     proLicense: typeof input.proLicense === "string" ? input.proLicense.slice(0, 16_384) : "",
     language: typeof input.language === "string" && LANGUAGES.has(input.language) ? input.language as UserSettings["language"] : "en",
-    enabledLevels: {
-      L1: typeof (input.enabledLevels as Record<string, unknown> | undefined)?.L1 === "boolean" ? (input.enabledLevels as Record<string, boolean>).L1 : true,
-      L2: typeof (input.enabledLevels as Record<string, unknown> | undefined)?.L2 === "boolean" ? (input.enabledLevels as Record<string, boolean>).L2 : true,
-      L3: typeof (input.enabledLevels as Record<string, unknown> | undefined)?.L3 === "boolean" ? (input.enabledLevels as Record<string, boolean>).L3 : true,
-      L4: typeof (input.enabledLevels as Record<string, unknown> | undefined)?.L4 === "boolean" ? (input.enabledLevels as Record<string, boolean>).L4 : true,
-    },
     maskOnSend: typeof input.maskOnSend === "boolean" ? input.maskOnSend : true,
     autoRehydrate: typeof input.autoRehydrate === "boolean" ? input.autoRehydrate : true,
     actions,
@@ -106,20 +108,49 @@ export function deriveConversationId(urlString: string | null): string {
 export interface StorageAdapter {
   get(key: string): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
+  remove?(keys: string | string[]): Promise<void>;
 }
 
 function defaultStorageAdapter(): StorageAdapter {
   return {
     get: (key) => chrome.storage.local.get(key),
     set: (items) => chrome.storage.local.set(items),
+    remove: (keys) => chrome.storage.local.remove(keys),
   };
+}
+
+function hasLegacyNestedKeys(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return LEGACY_NESTED_SETTINGS_KEYS.some((key) =>
+    Object.prototype.hasOwnProperty.call(raw, key),
+  );
+}
+
+/** Removes legacy tier/level storage keys while preserving valid user preferences. */
+export async function migrateLegacyStorage(
+  adapter: StorageAdapter = defaultStorageAdapter(),
+): Promise<UserSettings> {
+  if (adapter.remove) {
+    await adapter.remove([...LEGACY_STORAGE_KEYS]);
+  }
+  const stored = await adapter.get(SETTINGS_STORAGE_KEY);
+  const rawSettings = stored[SETTINGS_STORAGE_KEY];
+  const normalized = normalizeUserSettings(rawSettings);
+  if (hasLegacyNestedKeys(rawSettings)) {
+    await adapter.set({ [SETTINGS_STORAGE_KEY]: { ...normalized, proUnlocked: false } });
+  }
+  return { ...normalized, proUnlocked: await verifyProLicense(normalized.proLicense) };
 }
 
 export async function loadUserSettings(
   adapter: StorageAdapter = defaultStorageAdapter(),
 ): Promise<UserSettings> {
   const stored = await adapter.get(SETTINGS_STORAGE_KEY);
-  const settings = normalizeUserSettings(stored[SETTINGS_STORAGE_KEY]);
+  const rawSettings = stored[SETTINGS_STORAGE_KEY];
+  const settings = normalizeUserSettings(rawSettings);
+  if (hasLegacyNestedKeys(rawSettings)) {
+    await adapter.set({ [SETTINGS_STORAGE_KEY]: { ...settings, proUnlocked: false } });
+  }
   return { ...settings, proUnlocked: await verifyProLicense(settings.proLicense) };
 }
 
@@ -133,7 +164,6 @@ export async function saveUserSettings(
     proUnlocked: false,
     proLicense: patch.proLicense ?? current.proLicense,
     language: patch.language ?? current.language,
-    enabledLevels: patch.enabledLevels ? { ...current.enabledLevels, ...patch.enabledLevels } : current.enabledLevels,
     maskOnSend: patch.maskOnSend ?? current.maskOnSend,
     autoRehydrate: patch.autoRehydrate ?? current.autoRehydrate,
     actions: patch.actions ? { ...current.actions, ...patch.actions } : current.actions,

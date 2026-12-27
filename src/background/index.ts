@@ -5,6 +5,7 @@ import {
   getProtectionStatus,
   isSupportedAiHost,
   loadUserSettings,
+  migrateLegacyStorage,
   saveUserSettings,
 } from "../shared/storage";
 import { computeBadgeState } from "./badge";
@@ -115,12 +116,14 @@ const routeMessage = createMessageRouter({
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  void syncActiveTabBadge();
+  void migrateLegacyStorage().then(() => syncActiveTabBadge());
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  void syncActiveTabBadge();
+  void migrateLegacyStorage().then(() => syncActiveTabBadge());
 });
+
+void migrateLegacyStorage().then(() => syncActiveTabBadge());
 
 chrome.tabs.onActivated.addListener(() => {
   void syncActiveTabBadge();

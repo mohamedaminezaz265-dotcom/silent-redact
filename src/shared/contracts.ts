@@ -45,10 +45,9 @@ export interface UserSettings {
   readonly paused: boolean;
   /** Runtime-derived from a valid signed license; never trusted from storage. */
   readonly proUnlocked: boolean;
-  /** Serialized signed license supplied by the user; empty means Free. */
+  /** Serialized signed license supplied by the user; empty means unverified/none. */
   readonly proLicense: string;
   readonly language: UiLanguage;
-  readonly enabledLevels: Readonly<Record<RiskLevel, boolean>>;
   readonly maskOnSend: boolean;
   readonly autoRehydrate: boolean;
   readonly actions: Readonly<Record<RiskLevel, PolicyAction>>;

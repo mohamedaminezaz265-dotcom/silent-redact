@@ -433,34 +433,33 @@ describe("DirectAutoMaskController", () => {
     expect(controller.handleBeforeSend(event(), "enter")).toBe("masked");
   });
 
-  it("keeps L1/L2 active on Free while leaving locked L3/L4 untouched", () => {
+  it("protects all categories in unified default-on mode without requiring Pro unlock", () => {
     const composer = new MockDomElement("TEXTAREA");
     composer.value = "alice@example.com Card 4111 1111 1111 1111 key sk-1234567890123456789012";
     const controller = new DirectAutoMaskController({
       doc: createMockDoc({ "#prompt-textarea": [composer] }),
       getHostname: () => "chatgpt.com",
-      getConversationId: () => "https://chatgpt.com/c/free-tier",
+      getConversationId: () => "https://chatgpt.com/c/unified-default",
     });
     const event = { key: "Enter", shiftKey: false, isComposing: false, target: composer, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() } as unknown as KeyboardEvent;
     expect(controller.handleBeforeSend(event, "enter")).toBe("masked");
-    expect(composer.value).toContain("[EMAIL_1]");
-    expect(composer.value).toContain("4111 1111 1111 1111");
-    expect(composer.value).toContain("sk-1234567890123456789012");
+    expect(composer.value).toBe("[EMAIL_1] Card [CARD_1] key [API_KEY_1]");
   });
 
-  it("honors individual L1/L2 toggles while retaining unlocked L3/L4 floor during pause", () => {
+  it("keeps high-risk floor active during pause while leaving standard contact data unmasked", () => {
     const composer = new MockDomElement("TEXTAREA");
-    composer.value = "alice@example.com Card 4111 1111 1111 1111";
+    composer.value = "alice@example.com Card 4111 1111 1111 1111 key sk-1234567890123456789012";
     const controller = new DirectAutoMaskController({
       doc: createMockDoc({ "#prompt-textarea": [composer] }),
       getHostname: () => "chatgpt.com",
-      getConversationId: () => "https://chatgpt.com/c/levels",
+      getConversationId: () => "https://chatgpt.com/c/paused-floor",
     });
-    controller.setSettings({ ...DEFAULT_USER_SETTINGS, proUnlocked: true, paused: true, enabledLevels: { L1: false, L2: true, L3: true, L4: true } });
+    controller.setSettings({ ...DEFAULT_USER_SETTINGS, paused: true });
     const event = { key: "Enter", shiftKey: false, isComposing: false, target: composer, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() } as unknown as KeyboardEvent;
     expect(controller.handleBeforeSend(event, "enter")).toBe("masked");
     expect(composer.value).toContain("alice@example.com");
     expect(composer.value).toContain("[CARD_1]");
+    expect(composer.value).toContain("[API_KEY_1]");
   });
 
   it("clears volatile vault on conversation switch and clearVault", () => {

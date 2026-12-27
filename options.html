@@ -12,13 +12,13 @@
         <div>
           <h1 data-i18n="settingsTitle">Silent Redact Settings</h1>
           <p class="subtitle">
-            Local-first protection. When paused, L1–L2 masking is off; L3–L4 masking remains active.
+            Local-first unified protection across all sensitive categories. Pausing standard masking leaves high-risk masking active.
           </p>
-          <a href="#pro-access">View All-Access options</a>
+          <a href="#pro-access" class="header-link">7-day trial &amp; billing</a>
         </div>
         <div class="header-state" aria-label="Current protection summary">
-          <span class="pill" id="options-status-pill">Protected</span>
-          <span class="state-chip tier-chip" id="options-tier-pill">ALL-ACCESS</span>
+          <span class="pill" id="options-status-pill">Protection active</span>
+          <span class="state-chip tier-chip" id="options-tier-pill">FREE</span>
           <span class="state-chip local-chip">100% LOCAL · ZERO EGRESS</span>
         </div>
       </header>
@@ -33,24 +33,41 @@
         <h2>Protection Mode</h2>
         <label class="toggle-row">
           <input type="checkbox" id="pause-checkbox" />
-          <span>Pause L1–L2 masking (L3–L4 high-risk masking stays active)</span>
+          <span>Pause standard masking (high-risk masking stays active)</span>
         </label>
       </section>
 
       <section class="card pro-access-card" id="pro-access">
-        <h2>All-Access</h2>
-        <p class="hint">Explore the 7-day All-Access trial or enter your license for L3/L4 access.</p>
-        <label for="pro-license-input">All-Access license</label>
+        <h2>7-Day Trial &amp; Billing</h2>
+        <p class="hint">Start a 7-day free trial in hosted checkout. Your subscription auto-renews after the trial unless you cancel in the customer portal.</p>
+        <p id="billing-status" class="hint" role="status">Plan · FREE</p>
+        <div class="billing-actions">
+          <a id="billing-checkout" class="btn btn-primary" aria-disabled="true">Start 7-day trial</a>
+          <a id="billing-portal" class="btn btn-secondary" aria-disabled="true">Cancel auto-renew / Manage billing</a>
+        </div>
+        <p id="billing-help" class="hint" role="status"></p>
+        <h3>Offline license</h3>
+        <p class="hint">Or paste a signed Ed25519 license key for offline verification on this device.</p>
+        <label for="pro-license-input">Signed license</label>
         <textarea id="pro-license-input" rows="3" spellcheck="false" placeholder='{"payload":"…","signature":"…"}'></textarea>
-        <p class="hint" id="pro-access-indicator" role="status">PRO LOCKED</p>
+        <p class="hint" id="pro-access-indicator" role="status">No offline license active</p>
       </section>
 
       <section class="card section-policy">
-        <h2>Risk Level Policy (Immutable Local Floor)</h2>
+        <h2>Protection Action</h2>
         <p class="hint">
-          L3 currently covers payment card numbers that pass Luhn validation. L4 covers supported API/private-key patterns, secret-like assignments, and local glossary terms. The local floor always masks matches; choose <strong>review</strong> to inspect the masked draft before sending again, or <strong>block</strong> to stop sending. Detection is pattern-based and not exhaustive.
+          Unified local protection covers contact details, government IDs, health terms, Luhn-checked payment cards, API/private keys, secret-like assignments, and local glossary terms. The local floor always masks matches; choose <strong>review</strong> to inspect the masked draft before sending again, or <strong>block</strong> to stop sending. Detection is pattern-based and not exhaustive.
         </p>
-        <div class="policy-grid" id="policy-grid"></div>
+        <div class="policy-grid" id="policy-grid">
+          <div class="policy-item">
+            <label for="protection-action">Action for detected sensitive content</label>
+            <select id="protection-action" aria-label="Protection action">
+              <option value="mask">MASK</option>
+              <option value="review">REVIEW</option>
+              <option value="block">BLOCK</option>
+            </select>
+          </div>
+        </div>
       </section>
 
       <section class="card section-glossary">
@@ -61,7 +78,7 @@
         <textarea id="glossary-input" rows="4" placeholder="Project-Orion&#10;Internal-Client-Name"></textarea>
         <div class="row-end">
           <span class="feedback" id="save-feedback" role="status"></span>
-        <button type="button" class="btn btn-primary" id="save-settings-btn" data-i18n="save">
+          <button type="button" class="btn btn-primary" id="save-settings-btn" data-i18n="save">
             Save Settings
           </button>
         </div>
@@ -70,7 +87,7 @@
       <section class="card section-history">
         <h2>7-Day Local Activity History (Metadata Only)</h2>
         <p class="hint">
-          Stores only category, L1–L4 level, count, action, and coverage state for 7 days on this device. Zero raw prompts, values, tokens, filenames, or URLs.
+          Stores only category, count, action, and coverage metadata for 7 days on this device. Zero raw prompts, values, tokens, filenames, or URLs.
         </p>
         <div class="history-controls">
           <label class="toggle-row">
@@ -81,20 +98,21 @@
             Clear History
           </button>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Source</th>
-              <th>Category</th>
-              <th>Level</th>
-              <th>Count</th>
-              <th>Action</th>
-              <th>Coverage</th>
-            </tr>
-          </thead>
-          <tbody id="history-body"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Source</th>
+                <th>Category</th>
+                <th>Count</th>
+                <th>Action</th>
+                <th>Coverage</th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card section-coverage">
@@ -102,17 +120,18 @@
         <p class="hint">
           Silent Redact uses local pattern and context rules. No pattern detector is exhaustive.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Level</th>
-              <th>Method</th>
-              <th>Known Limitations</th>
-            </tr>
-          </thead>
-          <tbody id="coverage-body"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table class="coverage-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Method</th>
+                <th>Known Limitations</th>
+              </tr>
+            </thead>
+            <tbody id="coverage-body"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card section-managed">

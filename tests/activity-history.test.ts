@@ -122,7 +122,6 @@ describe("7-day local metadata activity history & local glossary", () => {
       proUnlocked: true,
       proLicense: "",
       language: "en",
-      enabledLevels: { L1: true, L2: true, L3: true, L4: true },
       maskOnSend: true,
       autoRehydrate: true,
       actions: { L1: "mask", L2: "mask", L3: "mask", L4: "review" },
