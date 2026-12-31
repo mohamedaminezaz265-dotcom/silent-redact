@@ -26,6 +26,8 @@ export default defineConfig({
         sidepanel: "sidepanel.html",
         popup: "popup.html",
         options: "options.html",
+        welcome: "welcome.html",
+        checkoutSuccess: "checkout-success.html",
       },
       output: {
         entryFileNames: (chunk) =>

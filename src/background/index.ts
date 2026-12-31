@@ -115,7 +115,10 @@ const routeMessage = createMessageRouter({
   updateBadge,
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("dist/welcome.html") });
+  }
   void migrateLegacyStorage().then(() => syncActiveTabBadge());
 });
 

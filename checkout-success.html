@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout complete — Silent Redact</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #06090e; color: #e6edf5; }
+      main { width: min(440px, calc(100% - 64px)); padding: 28px; background: #0b1118; border: 1px solid #263342; border-radius: 16px; }
+      h1 { margin: 0 0 10px; font-size: 24px; }
+      p { color: #a9b8ca; line-height: 1.55; }
+      button { padding: 10px 16px; border: 1px solid #14b8a6; border-radius: 9px; background: #12453f; color: #ccfbf1; font: inherit; cursor: pointer; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout complete</h1>
+      <p>Thank you for subscribing to Silent Redact.</p>
+      <button id="open-settings" type="button">Open Silent Redact settings</button>
+      <p id="settings-instructions" hidden>To return to settings, open Silent Redact from Chrome’s extensions menu and select the settings button.</p>
+      <p>Your subscription syncs automatically when the extension is open. It may take a moment for your plan to appear.</p>
+      <p id="return-feedback" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="./src/checkout-success/main.ts"></script>
+  </body>
+</html>

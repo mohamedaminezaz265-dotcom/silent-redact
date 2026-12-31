@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Welcome to Silent Redact</title>
+    <link rel="stylesheet" href="./src/welcome/welcome.css" />
+  </head>
+
+  <body>
+    <main class="welcome-card">
+      <div class="bArand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="42" height="42" fill="none">
+          <path d="M24 4 40 10v12c0 10-6.5 17.3-16 22C14.5 39.3 8 32 8 22V10L24 4Z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m17 23 5 5 10-11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <section class="welcome-view" id="welcome-intro" aria-labelledby="welcome-title">
+        <h1 id="welcome-title">Welcome to Silent Redact</h1>
+        <p>100% local-first privacy for AI chats.</p>
+        <button type="button" class="button google-button" id="google-sign-in">
+          <svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20">
+            <path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.65-.35-3.92H24v7.42h11.02c-.48 2.58-1.94 4.76-4.13 6.24v5.19h6.69c3.91-3.6 6.17-8.9 6.17-14.93Z"/>
+            <path fill="#34A853" d="M24 44c5.58 0 10.26-1.85 13.68-5.01l-6.69-5.19c-1.85 1.24-4.22 1.98-6.99 1.98-5.39 0-9.96-3.64-11.59-8.54H5.52v5.34C8.92 39.34 15.92 44 24 44Z"/>
+            <path fill="#FBBC05" d="M12.41 27.24a12.04 12.04 0 0 1 0-7.68v-5.34H5.52a20.01 20.01 0 0 0 0 18.36l6.89-5.34Z"/>
+            <path fill="#EA4335" d="M24 11.04c3.05 0 5.77 1.05 7.92 3.1l5.94-5.94C34.25 4.84 29.58 2.8 24 2.8 15.92 2.8 8.92 7.46 5.52 14.22l6.89 5.34c1.63-4.9 6.2-8.52 11.59-8.52Z"/>
+          </svg>
+          Continue with Google
+        </button>
+      </section>
+      <section class="welcome-view" id="welcome-trial" aria-labelledby="trial-title" hidden>
+        <h1 id="trial-title" tabindex="-1">Start your 7-day free trial</h1>
+        <p>$0 today · $5/month after 7 days · Cancel anytime.</p>
+        <button type="button" class="button primary" id="start-trial">Start 7-day free trial</button>
+      </section>
+      <p id="welcome-feedback" class="feedback" role="status" aria-live="polite"></p>
+      <footer class="privacy-note">100% local masking · No raw prompts leave your device</footer>
+    </main>
+    <script type="module" src="./src/welcome/main.ts"></script>
+  </body>
+</html>

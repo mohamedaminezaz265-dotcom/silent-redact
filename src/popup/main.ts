@@ -1,8 +1,9 @@
 import type { ActiveSessionContext, EntityType, VaultSummary } from "../shared/contracts";
 import { sendRuntimeMessage } from "../shared/messaging";
 import { applyTranslations } from "../shared/i18n";
-import { billingBadge, billingFooterLabel, readBillingDisplay } from "../shared/billingDisplay";
+import { billingBadge, billingFooterLabel, readBillingDisplay, readCachedBillingDisplay } from "../shared/billingDisplay";
 import { DEFAULT_USER_SETTINGS, loadUserSettings } from "../shared/storage";
+import { openOptionsTab, watchBillingRefresh } from "../shared/subscriptionFlow";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const maskToggle = $("mask-toggle") as HTMLInputElement;
@@ -24,15 +25,19 @@ const categories: readonly EntityType[] = ["EMAIL", "API_KEY", "PHONE", "GOV_ID"
 let currentPaused = false;
 let savedMaskOnSend = true;
 let savedAutoRehydrate = true;
+let billingRenderVersion = 0;
 
-async function renderBillingLink(): Promise<void> {
+async function renderBillingLink(cachedOnly = false): Promise<void> {
+  const version = ++billingRenderVersion;
   const link = $("billing-link");
   try {
-    const billing = await readBillingDisplay();
+    const billing = await (cachedOnly ? readCachedBillingDisplay() : readBillingDisplay());
+    if (version !== billingRenderVersion) return;
     tierBadge.textContent = billingBadge(billing.status);
     tierBadge.dataset.status = billing.status;
     link.textContent = billingFooterLabel(billing.status);
   } catch {
+    if (version !== billingRenderVersion) return;
     tierBadge.textContent = "FREE";
     tierBadge.dataset.status = "none";
     link.textContent = "7-day trial & billing";
@@ -40,8 +45,15 @@ async function renderBillingLink(): Promise<void> {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.billing) void renderBillingLink();
+  if (area !== "local") return;
+  if (changes.auth || changes.userEmail || changes.session || changes.supabaseSession || changes.email) {
+    void renderBillingLink();
+  } else if (changes.billing) {
+    void renderBillingLink(true);
+  }
 });
+
+watchBillingRefresh(() => renderBillingLink());
 
 function renderToggleStates(): void {
   masterToggle.checked = !currentPaused;
@@ -173,7 +185,7 @@ clearButton.addEventListener("click", async () => {
   vaultStatus.textContent = response.ok && response.data.cleared ? "Session vault cleared" : "Counts only · never stores values here";
 });
 
-$("options-top").addEventListener("click", () => void chrome.runtime.openOptionsPage());
+$("options-top").addEventListener("click", () => void openOptionsTab());
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "SETTINGS_UPDATED") void refreshState();
@@ -181,5 +193,4 @@ chrome.runtime.onMessage.addListener((message) => {
 
 renderToggleStates();
 renderVault({ totalTokens: 0, byCategory: {} });
-void renderBillingLink();
 void refreshState();

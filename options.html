@@ -29,28 +29,33 @@
         <p class="hint">Language preference is stored locally on this device.</p>
       </section>
 
-      <section class="card section-protection">
-        <h2>Protection Mode</h2>
-        <label class="toggle-row">
-          <input type="checkbox" id="pause-checkbox" />
-          <span>Pause standard masking (high-risk masking stays active)</span>
-        </label>
+      <section class="card account-card" aria-labelledby="account-heading">
+        <div class="account-header">
+          <h2 id="account-heading">Account</h2>
+          <span class="state-chip tier-chip" id="account-plan-badge">Free</span>
+        </div>
+        <p class="hint">Signed-in email · <span id="account-email">Not signed in</span></p>
+        <button type="button" class="btn btn-secondary" id="google-sign-in">Sign in with Google</button>
+        <p class="hint" id="account-feedback" role="status" aria-live="polite"></p>
       </section>
 
       <section class="card pro-access-card" id="pro-access">
         <h2>7-Day Trial &amp; Billing</h2>
-        <p class="hint">Start a 7-day free trial in hosted checkout. Your subscription auto-renews after the trial unless you cancel in the customer portal.</p>
+        <p class="hint" id="billing-intro">Start a 7-day free trial in hosted checkout. Your subscription auto-renews after the trial unless you cancel in the customer portal.</p>
         <p id="billing-status" class="hint" role="status">Plan · FREE</p>
+        <p id="billing-period" class="hint" hidden></p>
+        <div id="billing-renewal" hidden>
+          <label class="toggle-row" for="auto-renew-toggle">
+            <input type="checkbox" id="auto-renew-toggle" checked />
+            <span>Auto-renew monthly</span>
+          </label>
+          <p id="renewal-note" class="hint" role="status" hidden>To cancel auto-renewal, open Manage billing and cancel in the customer portal. This switch does not change your subscription.</p>
+        </div>
         <div class="billing-actions">
-          <a id="billing-checkout" class="btn btn-primary" aria-disabled="true">Start 7-day trial</a>
+          <button type="button" id="billing-checkout" class="btn btn-primary">Start 7-day trial</button>
           <a id="billing-portal" class="btn btn-secondary" aria-disabled="true">Cancel auto-renew / Manage billing</a>
         </div>
         <p id="billing-help" class="hint" role="status"></p>
-        <h3>Offline license</h3>
-        <p class="hint">Or paste a signed Ed25519 license key for offline verification on this device.</p>
-        <label for="pro-license-input">Signed license</label>
-        <textarea id="pro-license-input" rows="3" spellcheck="false" placeholder='{"payload":"…","signature":"…"}'></textarea>
-        <p class="hint" id="pro-access-indicator" role="status">No offline license active</p>
       </section>
 
       <section class="card section-policy">
@@ -72,9 +77,7 @@
 
       <section class="card section-glossary">
         <h2>Local Custom Glossary</h2>
-        <p class="hint">
-          One term per line (project codenames, internal aliases). Stored only in local browser storage and never sent externally.
-        </p>
+        <p class="hint">Add secret project names, client names, or internal aliases (one per line) to always mask locally.</p>
         <textarea id="glossary-input" rows="4" placeholder="Project-Orion&#10;Internal-Client-Name"></textarea>
         <div class="row-end">
           <span class="feedback" id="save-feedback" role="status"></span>

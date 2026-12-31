@@ -19,6 +19,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -226,15 +230,26 @@ textarea {
   outline: none;
 }
 
-.offline-block textarea {
-  margin-top: 0;
-}
-
 textarea::placeholder {
   color: #5b6d82;
 }
 
 /* Billing */
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account-card #google-sign-in {
+  align-self: flex-start;
+}
+
+.account-card #account-feedback:empty {
+  display: none;
+}
+
 .card-head {
   display: flex;
   justify-content: space-between;
@@ -257,6 +272,17 @@ textarea::placeholder {
 .billing-note {
   margin-top: 10px;
   font-size: 12px;
+}
+
+#billing-status,
+#billing-period,
+#billing-help:not(:empty),
+#renewal-note {
+  margin-top: 8px;
+}
+
+#billing-help:empty {
+  display: none;
 }
 
 .divider {

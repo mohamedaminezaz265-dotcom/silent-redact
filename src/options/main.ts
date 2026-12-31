@@ -8,15 +8,18 @@ import type { ActivityEntry, RiskLevel, UserSettings } from "../shared/contracts
 import { sendRuntimeMessage } from "../shared/messaging";
 import { loadManagedPolicyRaw, loadUserSettings } from "../shared/storage";
 import { applyTranslations, LANGUAGE_OPTIONS } from "../shared/i18n";
-import { billingBadge, checkoutUrl, portalUrl, readBillingDisplay, type BillingDisplay } from "../shared/billingDisplay";
+import { startHostedCheckout, watchBillingRefresh } from "../shared/subscriptionFlow";
+import {
+  billingBadge,
+  portalUrl,
+  readCachedBillingDisplay,
+  readBillingDisplay,
+  type BillingDisplay,
+} from "../shared/billingDisplay";
 
 const RISK_LEVELS: readonly RiskLevel[] = ["L1", "L2", "L3", "L4"];
 const ACTION_RANK: Record<Action, number> = { allow: 0, mask: 1, review: 2, block: 3 };
-
 const statusPill = document.getElementById("options-status-pill") as HTMLElement;
-const pauseCheckbox = document.getElementById("pause-checkbox") as HTMLInputElement;
-const proLicenseInput = document.getElementById("pro-license-input") as HTMLTextAreaElement;
-const proAccessIndicator = document.getElementById("pro-access-indicator") as HTMLElement;
 const tierPill = document.getElementById("options-tier-pill") as HTMLElement;
 const languageSelect = document.getElementById("language-select") as HTMLSelectElement;
 const protectionActionSelect = document.getElementById("protection-action") as HTMLSelectElement;
@@ -28,52 +31,71 @@ const clearHistoryBtn = document.getElementById("clear-history-btn") as HTMLButt
 const historyBody = document.getElementById("history-body") as HTMLElement;
 const coverageBody = document.getElementById("coverage-body") as HTMLElement;
 const managedPolicyStatus = document.getElementById("managed-policy-status") as HTMLElement;
+const accountPlanBadge = document.getElementById("account-plan-badge") as HTMLElement;
+const accountFeedback = document.getElementById("account-feedback") as HTMLElement;
 
 let savedLanguage: UserSettings["language"] = "en";
 let savedHistoryEnabled = false;
 let latestBilling: BillingDisplay = { status: "none" };
-let latestProUnlocked = false;
+let billingRenderVersion = 0;
 
 function formatBillingStatusText(billing: BillingDisplay): string {
   switch (billing.status) {
     case "trialing":
       return "Plan · FREE TRIAL · 7D (auto-renews unless canceled in customer portal)";
     case "active":
-      return "Plan · PRO (active subscription)";
+      return "Plan · PRO (active subscription — auto-renews monthly)";
     case "canceled":
       return "Plan · FREE (subscription canceled)";
     case "past_due":
-      return "Plan · FREE (payment past due — manage in customer portal)";
+      return "Plan · FREE (payment past due — please renew to restore Pro)";
     default:
       return "Plan · FREE (7-day trial available via hosted checkout)";
   }
 }
 
 function updateTierPill(): void {
-  if (latestBilling.status === "active" || latestBilling.status === "trialing") {
-    tierPill.textContent = billingBadge(latestBilling.status);
-  } else if (latestProUnlocked) {
-    tierPill.textContent = "PRO";
-  } else {
-    tierPill.textContent = billingBadge(latestBilling.status);
-  }
+  accountPlanBadge.textContent =
+    latestBilling.status === "active"
+      ? "Pro"
+      : latestBilling.status === "trialing"
+        ? "Trial"
+        : "Free";
+  tierPill.textContent = billingBadge(latestBilling.status);
 }
 
-function updateLicenseIndicator(settings: Pick<UserSettings, "proUnlocked" | "proLicense">): void {
-  if (settings.proUnlocked) {
-    proAccessIndicator.textContent = "Offline Pro license active";
-  } else if (settings.proLicense.trim().length > 0) {
-    proAccessIndicator.textContent = "Invalid or expired license";
-  } else {
-    proAccessIndicator.textContent = "No offline license active";
+async function syncAccountFromStorage(): Promise<void> {
+  const emailEl = document.getElementById("account-email");
+  const all = await chrome.storage.local.get(null);
+
+  const auth = all.auth as { email?: string } | undefined;
+  const session = all.session as { user?: { email?: string } } | undefined;
+  const supabaseSession = all.supabaseSession as { user?: { email?: string } } | undefined;
+
+  const email =
+    (typeof all.userEmail === "string" && all.userEmail) ||
+    (typeof all.email === "string" && all.email) ||
+    auth?.email ||
+    session?.user?.email ||
+    supabaseSession?.user?.email ||
+    null;
+
+  if (emailEl && typeof email === "string" && email.length > 0) {
+    emailEl.textContent = email;
+  } else if (emailEl) {
+    emailEl.textContent = "Not signed in";
   }
+  const signIn = document.getElementById("google-sign-in");
+  if (signIn) signIn.hidden = Boolean(email);
 }
 
-async function renderBilling(): Promise<void> {
+async function renderBilling(cachedOnly = false): Promise<void> {
+  const version = ++billingRenderVersion;
   const status = document.getElementById("billing-status") as HTMLElement;
   const help = document.getElementById("billing-help") as HTMLElement;
-  const checkout = document.getElementById("billing-checkout") as HTMLAnchorElement;
+  const checkout = document.getElementById("billing-checkout") as HTMLButtonElement;
   const portal = document.getElementById("billing-portal") as HTMLAnchorElement;
+
   const setLink = (link: HTMLAnchorElement, url: string | undefined): void => {
     if (url) {
       link.href = url;
@@ -89,54 +111,105 @@ async function renderBilling(): Promise<void> {
       link.setAttribute("tabindex", "-1");
     }
   };
-  const hasCheckoutEnv =
-    typeof import.meta.env.VITE_BILLING_CHECKOUT_URL === "string" &&
-    import.meta.env.VITE_BILLING_CHECKOUT_URL.trim().length > 0;
-  const hasPortalEnv =
-    typeof import.meta.env.VITE_BILLING_PORTAL_URL === "string" &&
-    import.meta.env.VITE_BILLING_PORTAL_URL.trim().length > 0;
 
-  try {
-    latestBilling = await readBillingDisplay();
-  } catch {
-    latestBilling = { status: "none" };
+  const billing = await (cachedOnly ? readCachedBillingDisplay() : readBillingDisplay())
+    .catch((): BillingDisplay => ({ status: "none" }));
+  if (version !== billingRenderVersion) return;
+  latestBilling = billing;
+
+  if (latestBilling.status === "none") {
+    const all = await chrome.storage.local.get(null);
+    const billingObj = all.billing as { status?: string } | undefined;
+    const subObj = all.subscription as { status?: string } | undefined;
+    const localSubStatus =
+      billingObj?.status || subObj?.status || all.subscriptionStatus;
+    if (localSubStatus === "active" || localSubStatus === "trialing") {
+      latestBilling = { status: localSubStatus };
+    }
   }
 
-  updateTierPill();
   status.textContent = formatBillingStatusText(latestBilling);
 
-  const canStartTrial = latestBilling.status === "none" || latestBilling.status === "canceled";
-  const checkoutLink = canStartTrial && hasCheckoutEnv ? checkoutUrl() : undefined;
-  const isPortalEligible = latestBilling.status === "active";
-  const portalLink = isPortalEligible && hasPortalEnv ? portalUrl(latestBilling) : undefined;
-
-  setLink(checkout, checkoutLink);
+  const isActive = latestBilling.status === "active";
+  const isTrial = latestBilling.status === "trialing";
+  const canStartTrial = !isActive && !isTrial;
+  const isPortalEligible = isActive || isTrial || latestBilling.status === "past_due";
+  const portalLink = isPortalEligible ? portalUrl(latestBilling) : undefined;
   setLink(portal, portalLink);
+  portal.hidden = !isPortalEligible;
   checkout.hidden = !canStartTrial;
+  checkout.textContent = latestBilling.status === "past_due" ? "Renew subscription" : "Start 7-day trial";
+  (document.getElementById("billing-intro") as HTMLElement).hidden = isActive || isTrial;
+  (document.getElementById("billing-renewal") as HTMLElement).hidden = !isActive && !isTrial;
+  const period = document.getElementById("billing-period") as HTMLElement;
+  const end = latestBilling.currentPeriodEnd ? new Date(latestBilling.currentPeriodEnd) : null;
+  const hasEnd = Boolean((isActive || isTrial) && end && !Number.isNaN(end.getTime()));
+  period.hidden = !hasEnd;
+  period.textContent = hasEnd && end ? `Next renewal · ${end.toLocaleDateString()}` : "";
+  updateTierPill();
 
   const notes: string[] = [];
-  if (canStartTrial && !checkoutLink) {
-    notes.push("Hosted checkout is not configured yet. Start 7-day trial is disabled.");
-  }
-  if (!isPortalEligible) {
-    notes.push("Billing portal is available only with an active Pro subscription.");
-  } else if (!portalLink) {
+  if (isPortalEligible && !portalLink) {
     notes.push("Customer portal is not configured yet.");
   }
   help.textContent = notes.join(" ");
 }
 
-for (const linkId of ["billing-checkout", "billing-portal"] as const) {
-  const link = document.getElementById(linkId);
-  link?.addEventListener("click", (event) => {
-    if (link.getAttribute("aria-disabled") === "true" || !link.getAttribute("href")) {
-      event.preventDefault();
-    }
-  });
+function handleGoogleSignIn(): void {
+  const welcomeUrl = chrome.runtime.getURL("dist/welcome.html");
+  void chrome.tabs.create({ url: welcomeUrl });
+  accountFeedback.textContent = "Opened Google sign-in page.";
 }
 
+function handleBillingPlaceholder(event: MouseEvent, message: string): void {
+  const link = event.currentTarget as HTMLAnchorElement;
+  if (link.getAttribute("aria-disabled") === "true" || !link.getAttribute("href")) {
+    event.preventDefault();
+    accountFeedback.textContent = message;
+  }
+}
+
+async function handleBillingCheckout(): Promise<void> {
+  const button = document.getElementById("billing-checkout") as HTMLButtonElement;
+  const help = document.getElementById("billing-help") as HTMLElement;
+  button.disabled = true;
+  help.textContent = "Opening checkout…";
+  try {
+    await startHostedCheckout();
+    help.textContent = "Checkout opened. Your plan will sync automatically.";
+  } catch (error) {
+    help.textContent = error instanceof Error ? error.message : "Could not open checkout. Please try again.";
+  } finally { button.disabled = false; }
+}
+
+function handleBillingPortal(event: MouseEvent): void {
+  handleBillingPlaceholder(event, "Billing portal is not connected yet.");
+}
+
+document.getElementById("google-sign-in")?.addEventListener("click", handleGoogleSignIn);
+document.getElementById("billing-checkout")?.addEventListener("click", () => void handleBillingCheckout());
+document.getElementById("billing-portal")?.addEventListener("click", handleBillingPortal);
+
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.billing) void renderBilling();
+  if (area !== "local") return;
+  if (changes.auth || changes.userEmail || changes.session || changes.supabaseSession || changes.email) {
+    void syncAccountFromStorage();
+    void renderBilling();
+  } else if (changes.billing || changes.subscription || changes.subscriptionStatus) {
+    void renderBilling(true);
+  }
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "SETTINGS_UPDATED") {
+    void loadUserSettings().then((settings) => renderStatusPill(settings.paused));
+  }
+});
+
+watchBillingRefresh(() => renderBilling(), true);
+document.getElementById("auto-renew-toggle")?.addEventListener("change", (event) => {
+  const toggle = event.currentTarget as HTMLInputElement;
+  (document.getElementById("renewal-note") as HTMLElement).hidden = toggle.checked;
 });
 
 function showSaveError(message: string): void {
@@ -214,7 +287,9 @@ function renderHistoryTable(entries: readonly ActivityEntry[]): void {
 
 function renderStatusPill(paused: boolean): void {
   statusPill.classList.toggle("paused", paused);
-  statusPill.textContent = paused ? "Standard masking paused · high-risk masking active" : "Protection active";
+  statusPill.textContent = paused
+    ? "Standard masking paused · high-risk masking active"
+    : "Protection active";
 }
 
 async function init(): Promise<void> {
@@ -228,16 +303,12 @@ async function init(): Promise<void> {
   const [settings, history] = await Promise.all([
     loadUserSettings(),
     loadActivityHistory(),
-    renderBilling(),
+    syncAccountFromStorage(),
   ]);
-  pauseCheckbox.checked = settings.paused;
   savedLanguage = settings.language;
   savedHistoryEnabled = settings.historyEnabled;
-  latestProUnlocked = settings.proUnlocked;
   languageSelect.value = settings.language;
   applyTranslations(document.documentElement, settings.language);
-  proLicenseInput.value = settings.proLicense;
-  updateLicenseIndicator(settings);
   updateTierPill();
   historyCheckbox.checked = settings.historyEnabled;
   renderStatusPill(settings.paused);
@@ -256,23 +327,26 @@ languageSelect.addEventListener("change", () => {
   void sendRuntimeMessage<UserSettings>({
     type: "UPDATE_SETTINGS",
     settings: { language: languageSelect.value as UserSettings["language"] },
-  }).then((res) => {
-    if (res.ok) {
-      savedLanguage = res.data.language;
-      languageSelect.value = savedLanguage;
-      applyTranslations(document.documentElement, res.data.language);
-      saveFeedback.textContent = "Language saved locally.";
-      saveFeedback.dataset.state = "saved";
-      saveBtn.dataset.state = "saved";
-    } else {
-      languageSelect.value = savedLanguage;
-      showSaveError("Could not save language. Previous selection restored.");
-    }
-  }).finally(() => { languageSelect.disabled = false; });
+  })
+    .then((res) => {
+      if (res.ok) {
+        savedLanguage = res.data.language;
+        languageSelect.value = savedLanguage;
+        applyTranslations(document.documentElement, res.data.language);
+        saveFeedback.textContent = "Language saved locally.";
+        saveFeedback.dataset.state = "saved";
+        saveBtn.dataset.state = "saved";
+      } else {
+        languageSelect.value = savedLanguage;
+        showSaveError("Could not save language. Previous selection restored.");
+      }
+    })
+    .finally(() => {
+      languageSelect.disabled = false;
+    });
 });
 
-for (const input of [pauseCheckbox, proLicenseInput, glossaryInput]) input.addEventListener("input", markUnsaved);
-pauseCheckbox.addEventListener("change", markUnsaved);
+glossaryInput.addEventListener("input", markUnsaved);
 protectionActionSelect.addEventListener("change", markUnsaved);
 
 historyCheckbox.addEventListener("change", () => {
@@ -280,28 +354,37 @@ historyCheckbox.addEventListener("change", () => {
   void sendRuntimeMessage<UserSettings>({
     type: "UPDATE_SETTINGS",
     settings: { historyEnabled: historyCheckbox.checked },
-  }).then((res) => {
-    if (res.ok) {
-      savedHistoryEnabled = res.data.historyEnabled;
-      historyCheckbox.checked = savedHistoryEnabled;
-      saveFeedback.dataset.state = "saved";
-      saveFeedback.textContent = "History setting saved locally.";
-    } else {
-      historyCheckbox.checked = savedHistoryEnabled;
-      showSaveError("Could not save history setting. Previous selection restored.");
-    }
-  }).finally(() => { historyCheckbox.disabled = false; });
+  })
+    .then((res) => {
+      if (res.ok) {
+        savedHistoryEnabled = res.data.historyEnabled;
+        historyCheckbox.checked = savedHistoryEnabled;
+        saveFeedback.dataset.state = "saved";
+        saveFeedback.textContent = "History setting saved locally.";
+      } else {
+        historyCheckbox.checked = savedHistoryEnabled;
+        showSaveError("Could not save history setting. Previous selection restored.");
+      }
+    })
+    .finally(() => {
+      historyCheckbox.disabled = false;
+    });
 });
 
 clearHistoryBtn.addEventListener("click", () => {
   clearHistoryBtn.disabled = true;
-  void clearActivityHistory().then(() => {
-    renderHistoryTable([]);
-    saveFeedback.dataset.state = "saved";
-    saveFeedback.textContent = "History cleared locally.";
-  }).catch(() => {
-    showSaveError("Could not clear history. Please try again.");
-  }).finally(() => { clearHistoryBtn.disabled = false; });
+  void clearActivityHistory()
+    .then(() => {
+      renderHistoryTable([]);
+      saveFeedback.dataset.state = "saved";
+      saveFeedback.textContent = "History cleared locally.";
+    })
+    .catch(() => {
+      showSaveError("Could not clear history. Please try again.");
+    })
+    .finally(() => {
+      clearHistoryBtn.disabled = false;
+    });
 });
 
 saveBtn.addEventListener("click", () => {
@@ -321,17 +404,13 @@ saveBtn.addEventListener("click", () => {
   void sendRuntimeMessage<UserSettings>({
     type: "UPDATE_SETTINGS",
     settings: {
-      paused: pauseCheckbox.checked,
-      proLicense: proLicenseInput.value.trim(),
       actions,
       glossary,
       historyEnabled: historyCheckbox.checked,
     },
   }).then((res) => {
     if (res.ok) {
-      latestProUnlocked = res.data.proUnlocked;
       renderStatusPill(res.data.paused);
-      updateLicenseIndicator(res.data);
       updateTierPill();
       renderPolicyControl(res.data);
       saveBtn.dataset.state = "saved";
